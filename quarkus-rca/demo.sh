@@ -163,9 +163,9 @@ show_help() {
     echo "                             (CAUSA_MCP_QUARKUS_METRICS_BASE_URL is still patched if a quarkus-perf"
     echo "                             Service already exists in the namespace)"
     echo "    --installer-url URL      Git URL of the installer repo"
-    echo "                             Default: https://github.com/causaai/installer"
+    echo "                             Default: https://github.com/shekhar316/installer"
     echo "    --installer-branch BRANCH  Branch to check out from the installer repo"
-    echo "                               Default: main"
+    echo "                               Default: demo-1412"
     echo "    --chaos-lab-url URL      Git URL of the chaos-lab repo"
     echo "                             Default: https://github.com/causaai/chaos-lab.git"
     echo "    --chaos-lab-branch BRANCH  Branch to check out from the chaos-lab repo"
@@ -575,6 +575,7 @@ if [[ "$SKIP_INSTALLER" == "false" ]]; then
     # An interrupted earlier run may have left the token in the cloned
     # manifest; reset it so clone_repo's git pull is not blocked.
     restore_installer_tokens_manifest "$INSTALLER_DIR"
+    restore_installer_llm_manifest "$INSTALLER_DIR"
 
     start_spinner "Cloning installer (branch: $INSTALLER_BRANCH)..."
     if ! clone_repo "$INSTALLER_URL" "$INSTALLER_DIR" "$INSTALLER_BRANCH" \
@@ -600,6 +601,12 @@ if [[ "$SKIP_INSTALLER" == "false" ]]; then
     # Write tokens.env values into the cloned installer's causa-tokens-secrets
     # manifest so install.sh deploys causa-backend with GITHUB_TOKEN set.
     if ! inject_tokens_into_installer "$TOKENS_ENV_FILE" "$INSTALLER_DIR"; then
+        exit 1
+    fi
+
+    # Write llm.env values into the cloned installer's causa-llm-secrets
+    # manifest so install.sh deploys causa-backend with GCP/LLM credentials set.
+    if ! inject_llm_into_installer "$LLM_ENV_FILE" "$INSTALLER_DIR"; then
         exit 1
     fi
 
@@ -648,6 +655,7 @@ if [[ "$SKIP_INSTALLER" == "false" ]]; then
 
     # Remove the token from the cloned manifest now that it has been applied.
     restore_installer_tokens_manifest "$INSTALLER_DIR"
+    restore_installer_llm_manifest "$INSTALLER_DIR"
 
     if [[ $_install_rc -ne 0 ]]; then
         log_error "install.sh failed (exit code: $_install_rc). Check log: $LOG_FILE"
